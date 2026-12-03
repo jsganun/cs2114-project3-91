@@ -60,6 +60,22 @@ public class TestPark {
         assertFalse(park.addAttraction("Farris Wheel", 20, -10.0f));
         assertFalse(park.addAttraction("Farris Wheel", 20, Float.NaN));
         assertFalse(park.addAttraction("Farris Wheel", 20, Float.POSITIVE_INFINITY));
+
+        // Test the edges of the limits
+        assertTrue(park.addAttraction("Small Ride", Park.MIN_CAPACITY, 1.0f));
+        assertTrue(park.addAttraction("Big Ride", Park.MAX_CAPACITY, Park.MAX_DURATION));
+        assertFalse(park.addAttraction("Too Big", Park.MAX_CAPACITY + 1, 10.0f));
+        assertFalse(park.addAttraction("Too Long", 20, Park.MAX_DURATION + 1));
+    }
+
+    @Test
+    public void testFindAttraction(){
+        park.addAttraction("Farris Wheel", 20, 10.0f);
+        assertEquals("Farris Wheel", park.findAttraction("Farris Wheel").getName());
+        assertEquals("Farris Wheel", park.findAttraction("  FARRIS wheel ").getName());
+        assertNull(park.findAttraction("Tea Cups"));
+        assertNull(park.findAttraction(""));
+        assertNull(park.findAttraction(null));
     }
 
     @Test
@@ -96,6 +112,7 @@ public class TestPark {
 
     @Test
     public void testAddVisitor(){
+        park.setActive(true);
         assertTrue(park.addVisitor("Mike", 30.0f));
         assertNotNull(park.getVisitors()[0]);
         assertEquals("Mike", park.getVisitors()[0].getName());
@@ -106,10 +123,27 @@ public class TestPark {
         assertFalse(park.addVisitor("Mike", -10.0f));
         assertFalse(park.addVisitor("Mike", Float.NaN));
         assertFalse(park.addVisitor("Mike", Float.POSITIVE_INFINITY));
+        assertFalse(park.addVisitor("Mike", Park.MAX_WAIT_TIME + 1));
+    }
+
+    @Test
+    public void testAddVisitorClosed(){
+        // The park starts closed
+        assertFalse(park.addVisitor("Mike", 30.0f));
+        assertFalse(park.addVisitor("Mike", 30.0f, true));
+        assertNull(park.getVisitors()[0]);
+
+        park.setActive(true);
+        assertTrue(park.addVisitor("Mike", 30.0f));
+
+        park.setActive(false);
+        assertFalse(park.addVisitor("Gary", 30.0f));
+        assertNull(park.getVisitors()[1]);
     }
 
     @Test
     public void testAddVisitorFastPass(){
+        park.setActive(true);
         assertTrue(park.addVisitor("Mike", 30.0f, true));
         assertTrue(park.getVisitors()[0].getFastPass());
         assertTrue(park.addVisitor("Gary", 30.0f, false));
@@ -122,6 +156,7 @@ public class TestPark {
 
     @Test
     public void testAddVisitorMax(){
+        park.setActive(true);
         for (int i = 0; i < Park.MAX_VISITORS; i++){
             assertTrue(park.addVisitor("Gary "+ i, 10.0f));
         }
@@ -130,6 +165,7 @@ public class TestPark {
 
     @Test
     public void testRemoveVisitor() {
+        park.setActive(true);
         park.addVisitor("Gimmly", 10.0f);
         park.addVisitor("Sam", 20.0f);
         assertEquals("Gimmly", park.getVisitors()[0].getName());

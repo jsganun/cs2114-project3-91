@@ -6,6 +6,7 @@ public class Visitor {
     private final String name;
     private final float maxWaitTime;
     private final boolean fastPass;
+    private float timeWaited;
 
     public Visitor(String name, float maxWaitTime) {
         this(name, maxWaitTime, false);
@@ -48,6 +49,37 @@ public class Visitor {
 
     public boolean getFastPass() {
         return fastPass;
+    }
+
+    /**
+     * Returns how long this visitor has waited in their current line.
+     *
+     * @return the time this visitor has waited, in minutes
+     */
+    public float getTimeWaited() {
+        return timeWaited;
+    }
+
+    /**
+     * Adds time to how long this visitor has waited in their current line.
+     *
+     * @param minutes the time to add, in minutes
+     * @throws IllegalArgumentException if {@code minutes} is negative or not
+     *         a number
+     */
+    public void addTimeWaited(float minutes) {
+        if (!Float.isFinite(minutes) || minutes < 0f) {
+            throw new IllegalArgumentException("Minutes must not be negative");
+        }
+        timeWaited += minutes;
+    }
+
+    /**
+     * Sets how long this visitor has waited back to zero, for when they join
+     * a new line.
+     */
+    public void resetTimeWaited() {
+        timeWaited = 0f;
     }
 
     @Override 

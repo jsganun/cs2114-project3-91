@@ -4,6 +4,13 @@ public class Park {
     public static final int MAX_ATTRACTIONS = 10;
     public static final int MAX_VISITORS = 500;
 
+    // Limits on new attractions and visitors. The menu uses these too, so
+    // these are the only copy of the rules.
+    public static final int MIN_CAPACITY = 1;
+    public static final int MAX_CAPACITY = 100;
+    public static final float MAX_DURATION = 1000f;
+    public static final float MAX_WAIT_TIME = 1000f;
+
     private boolean active;
     private final Attraction[] attractions;
     private final Visitor[] visitors;
@@ -56,16 +63,13 @@ public class Park {
         if (name == null || name.trim().isEmpty()){
             return false;
         }
-        for (int i = 0; i < attractions.length; i++){
-            if (attractions[i] != null
-                && attractions[i].getName().trim().equalsIgnoreCase(name.trim())){
-                return false;
-            }
-        }
-        if (capacity <= 0 || capacity > 100){
+        if (findAttraction(name) != null){
             return false;
         }
-        if (!Float.isFinite(duration) || duration <= 0 || duration > 1000){
+        if (capacity < MIN_CAPACITY || capacity > MAX_CAPACITY){
+            return false;
+        }
+        if (!Float.isFinite(duration) || duration <= 0 || duration > MAX_DURATION){
             return false;
         }
         Attraction meep = new Attraction(name, capacity, duration);
@@ -78,6 +82,29 @@ public class Park {
         return false;
 
     }
+
+    /**
+     * Finds the attraction with the specified name. Names match if they are
+     * the same after ignoring case and surrounding spaces, which is the rule
+     * addAttraction uses to reject duplicate names.
+     *
+     * @param name the name to look for
+     * @return the attraction with that name, or {@code null} if there is none
+     *         or the name is {@code null}
+     */
+    public Attraction findAttraction(String name) {
+        if (name == null){
+            return null;
+        }
+        for (int i = 0; i < attractions.length; i++){
+            if (attractions[i] != null
+                && attractions[i].getName().trim().equalsIgnoreCase(name.trim())){
+                return attractions[i];
+            }
+        }
+        return null;
+    }
+
     public boolean removeAttraction(int id) {
         if (id < 0 ){
             return false;
@@ -107,9 +134,9 @@ public class Park {
     }
 
     /**
-     * Adds a visitor to the park. The visitor is not added if the name is
-     * blank, the maximum wait time is not between 0 and 1000 minutes, or the
-     * park is full.
+     * Adds a visitor to the park. The visitor is not added if the park is
+     * closed, the name is blank, the maximum wait time is not between 0 and
+     * 1000 minutes, or the park is full.
      *
      * @param name the visitor's name
      * @param maxWaitTime the longest the visitor will wait, in minutes
@@ -117,10 +144,13 @@ public class Park {
      * @return {@code true} if the visitor was added; otherwise, {@code false}
      */
     public boolean addVisitor(String name, float maxWaitTime, boolean fastPass) {
+        if (!active){
+            return false;
+        }
         if (name == null || name.trim().isEmpty()){
             return false;
         }
-        if (!Float.isFinite(maxWaitTime) || maxWaitTime <= 0 || maxWaitTime > 1000){
+        if (!Float.isFinite(maxWaitTime) || maxWaitTime <= 0 || maxWaitTime > MAX_WAIT_TIME){
             return false;
         }
         Visitor meep = new Visitor(name, maxWaitTime, fastPass);

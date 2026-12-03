@@ -4,6 +4,7 @@ import classes.Dequeue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Iterator;
 import java.util.NoSuchElementException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -121,6 +122,50 @@ public class TestDequeue {
         blank.add("E");
         assertEquals("E", blank.peek());
         assertEquals(1, blank.size());
+    }
+
+    @Test
+    public void testIterator() {
+
+        // Test walking the queue from front to back
+        String order = "";
+        for (String item : dequeue) {
+            order += item;
+        }
+        assertEquals("ABCDE", order);
+        assertFalse(blank.iterator().hasNext());
+
+        // Test removing the front, a middle element, and the back
+        Iterator<String> iterator = dequeue.iterator();
+        assertThrows(IllegalStateException.class, () -> iterator.remove());
+        assertEquals("A", iterator.next());
+        iterator.remove();
+        assertThrows(IllegalStateException.class, () -> iterator.remove());
+        assertEquals("B", iterator.next());
+        assertEquals("C", iterator.next());
+        iterator.remove();
+        assertEquals("D", iterator.next());
+        assertEquals("E", iterator.next());
+        iterator.remove();
+        assertFalse(iterator.hasNext());
+        assertThrows(NoSuchElementException.class, () -> iterator.next());
+        assertEquals("{B, D}", dequeue.toString());
+        assertEquals(2, dequeue.size());
+
+        // Test adding to the back after the last element was removed
+        dequeue.add("F");
+        assertEquals("{B, D, F}", dequeue.toString());
+
+        // Test removing every element empties the queue
+        Iterator<String> all = dequeue.iterator();
+        while (all.hasNext()) {
+            all.next();
+            all.remove();
+        }
+        assertTrue(dequeue.isEmpty());
+        dequeue.add("G");
+        assertEquals("{G}", dequeue.toString());
+        assertEquals("G", dequeue.peek());
     }
 
     @Test

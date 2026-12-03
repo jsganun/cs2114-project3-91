@@ -60,6 +60,26 @@ public class TestVisitor {
     }
 
     @Test
+    public void testTimeWaited(){
+        assertEquals(0.0f, visitor1.getTimeWaited());
+        visitor1.addTimeWaited(1.5f);
+        visitor1.addTimeWaited(2.0f);
+        assertEquals(3.5f, visitor1.getTimeWaited());
+        visitor1.addTimeWaited(0.0f);
+        assertEquals(3.5f, visitor1.getTimeWaited());
+
+        visitor1.resetTimeWaited();
+        assertEquals(0.0f, visitor1.getTimeWaited());
+
+        // Test bad input
+        assertThrows(IllegalArgumentException.class, () -> visitor1.addTimeWaited(-1.0f));
+        assertThrows(IllegalArgumentException.class, () -> visitor1.addTimeWaited(Float.NaN));
+        assertThrows(IllegalArgumentException.class,
+            () -> visitor1.addTimeWaited(Float.POSITIVE_INFINITY));
+        assertEquals(0.0f, visitor1.getTimeWaited());
+    }
+
+    @Test
     public void testID(){
         assertNotEquals(visitor1.getId(), visitor2.getId());
         assertNotEquals(visitor2.getId(), visitor3.getId());

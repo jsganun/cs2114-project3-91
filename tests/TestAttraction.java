@@ -361,8 +361,11 @@ public class TestAttraction {
     @Test
     public void testTick() {
         
-        // Test negative tick
+        // Test negative tick and ticks that are not numbers
         assertThrows(IllegalArgumentException.class, () -> attraction.tick(-1f));
+        assertThrows(IllegalArgumentException.class, () -> attraction.tick(Float.NaN));
+        assertThrows(IllegalArgumentException.class,
+            () -> attraction.tick(Float.POSITIVE_INFINITY));
 
         // Test clearing logic
         attraction.tick(1.0f);
@@ -396,5 +399,174 @@ public class TestAttraction {
         singleAttraction.addVisitor(normalVisitor);
         singleAttraction.tick(3f);
         assertEquals(2.0f, singleAttraction.getCurrDuration());
+    }
+
+    @Test
+    public void testTickCarriesLeftoverTime() {
+
+        // A round of 2.5 minutes ends halfway through a 1 minute tick
+        Attraction ride = new Attraction("Spinner", 2, 2.5f);
+        ride.setActive(true);
+        assertTrue(ride.addVisitor(new Visitor("Rider 1", 100.0f)));
+        assertTrue(ride.addVisitor(new Visitor("Rider 2", 100.0f)));
+        ride.tick(1.0f);
+        assertEquals(1.5f, ride.getCurrDuration());
+
+        // The estimated wait is exactly the visitor's maximum
+        Visitor patient = new Visitor("Patient", 1.5f);
+        assertTrue(ride.addVisitor(patient));
+        assertEquals(1.5f, ride.remainingTime(patient));
+        ride.tick(1.0f);
+        assertEquals(1, ride.getLineSize(false));
+
+        // The round ends half a minute in, the visitor boards on time, and
+        // the next round uses the other half minute
+        ride.tick(1.0f);
+        assertEquals(0, ride.getLineSize(false));
+        assertEquals(2.0f, ride.getCurrDuration());
+        assertEquals(1.5f, patient.getTimeWaited());
+
+        // One long tick can run more than one round
+        Attraction quick = new Attraction("Quick", 2, 2.0f);
+        quick.setActive(true);
+        for (int i = 0; i < 4; i++) {
+            assertTrue(quick.addVisitor(new Visitor("Guest " + i, 100.0f)));
+        }
+        quick.tick(3.0f);
+        assertEquals(0, quick.getLineSize(false));
+        assertEquals(1.0f, quick.getCurrDuration());
+    }
+
+    @Test
+    public void testRidersNeeded() {
+
+        // A ride with 4 seats needs 2 riders to start a round
+        Attraction ride = new Attraction("Coaster", 4, 5.0f);
+        ride.setActive(true);
+        assertEquals(1, ride.ridersNeeded(false));
+        assertEquals(1, ride.ridersNeeded(true));
+
+        Visitor first = new Visitor("First", 10.0f);
+        assertTrue(ride.addVisitor(first));
+        assertEquals(1, ride.ridersNeeded(first));
+        assertEquals(0, ride.ridersNeeded(false));
+        assertEquals(0, ride.ridersNeeded(true));
+
+        Visitor second = new Visitor("Second", 10.0f, true);
+        assertTrue(ride.addVisitor(second));
+        assertEquals(0, ride.ridersNeeded(first));
+        assertEquals(0, ride.ridersNeeded(second));
+
+        // 3 regular and 1 fast pass rider fill the first round, so the last
+        // regular rider is left alone for the next round
+        Visitor last = null;
+        for (int i = 0; i < 3; i++) {
+            last = new Visitor("Extra " + i, 50.0f);
+            assertTrue(ride.addVisitor(last));
+        }
+        assertEquals(0, ride.ridersNeeded(first));
+        assertEquals(1, ride.ridersNeeded(last));
+
+        // A full first round needs no one else
+        assertEquals(0, attraction.ridersNeeded(firstNormalVisitor));
+
+        // A ride with 1 seat can always start
+        assertEquals(0, singleAttraction.ridersNeeded(false));
+
+        // Test Null Visitor & Not in Line Visitor
+        assertThrows(IllegalArgumentException.class, () -> ride.ridersNeeded(null));
+        assertThrows(NoSuchElementException.class, () -> ride.ridersNeeded(normalVisitor));
+    }
+
+    @Test
+    public void testTickAddsTimeWaited() {
+        Attraction ride = new Attraction("Coaster", 4, 5.0f);
+        ride.setActive(true);
+
+        // Time waited starts over when a visitor joins a line
+        Visitor waiting = new Visitor("Waiting", 10.0f);
+        waiting.addTimeWaited(3.0f);
+        assertTrue(ride.addVisitor(waiting));
+        assertEquals(0.0f, waiting.getTimeWaited());
+
+        // Visitors in line gain the time from each tick
+        ride.tick(1.0f);
+        ride.tick(0.5f);
+        assertEquals(1.5f, waiting.getTimeWaited());
+
+        // Visitors who board stop gaining time
+        Visitor rider = new Visitor("Rider", 10.0f);
+        assertTrue(singleAttraction.addVisitor(rider));
+        singleAttraction.tick(1.0f);
+        assertEquals(0, singleAttraction.getLineSize(false));
+        assertEquals(0.0f, rider.getTimeWaited());
+    }
+
+    @Test
+    public void testVisitorLeavesWhenRideCannotStart() {
+
+        // A ride with 4 seats needs 2 riders, so a visitor alone never boards
+        Attraction ride = new Attraction("Coaster", 4, 5.0f);
+        ride.setActive(true);
+        Visitor alone = new Visitor("Alone", 2.0f);
+        assertTrue(ride.addVisitor(alone));
+        assertEquals(0f, ride.remainingTime(alone));
+        assertEquals(1, ride.ridersNeeded(alone));
+
+        // The visitor stays until they have waited their maximum
+        ride.tick(1.0f);
+        assertEquals(1, ride.getLineSize(false));
+        ride.tick(1.0f);
+        assertEquals(0, ride.getLineSize(false));
+        assertEquals(0f, ride.getCurrDuration());
+    }
+
+    @Test
+    public void testVisitorLeavesWhenPushedBack() {
+        Attraction ride = new Attraction("Drop", 2, 5.0f);
+        ride.setActive(true);
+        assertTrue(ride.addVisitor(new Visitor("Rider 1", 100.0f)));
+        assertTrue(ride.addVisitor(new Visitor("Rider 2", 100.0f)));
+        ride.tick(1.0f);
+        assertEquals(4.0f, ride.getCurrDuration());
+
+        Visitor regular = new Visitor("Regular", 5.0f);
+        assertTrue(ride.addVisitor(regular));
+        assertEquals(4.0f, ride.remainingTime(regular));
+
+        // Fast pass visitors board first, so the regular visitor's wait grows
+        // past their maximum of 5 minutes
+        for (int i = 0; i < 4; i++) {
+            assertTrue(ride.addVisitor(new Visitor("Fast " + i, 100.0f, true)));
+        }
+        assertEquals(14.0f, ride.remainingTime(regular));
+
+        // Only the regular visitor gives up
+        ride.tick(0.5f);
+        assertEquals(0, ride.getLineSize(false));
+        assertEquals(4, ride.getLineSize(true));
+    }
+
+    @Test
+    public void testVisitorBoardsWhenWaitEqualsMax() {
+        Attraction ride = new Attraction("Drop", 2, 5.0f);
+        ride.setActive(true);
+        assertTrue(ride.addVisitor(new Visitor("Rider 1", 100.0f)));
+        assertTrue(ride.addVisitor(new Visitor("Rider 2", 100.0f)));
+        ride.tick(1.0f);
+
+        // The estimated wait is exactly the visitor's maximum
+        Visitor patient = new Visitor("Patient", 4.0f);
+        assertTrue(ride.addVisitor(patient));
+        assertEquals(4.0f, ride.remainingTime(patient));
+        for (int i = 0; i < 4; i++) {
+            ride.tick(1.0f);
+            assertEquals(1, ride.getLineSize(false));
+        }
+
+        // The ride is free again, so the visitor boards instead of leaving
+        ride.tick(1.0f);
+        assertEquals(0, ride.getLineSize(false));
+        assertEquals(4.0f, ride.getCurrDuration());
     }
 }

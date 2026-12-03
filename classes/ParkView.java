@@ -90,10 +90,34 @@ public class ParkView {
             + attraction.getCurrDuration() + " minutes");
         System.out.println("  Wait if you join the regular line now: "
             + attraction.remainingTime(false) + " minutes ("
-            + attraction.remainingRounds(false) + " rounds)");
+            + attraction.remainingRounds(false) + " rounds)"
+            + ridersNeededNote(attraction.ridersNeeded(false)));
         System.out.println("  Wait if you join the fast pass line now: "
             + attraction.remainingTime(true) + " minutes ("
-            + attraction.remainingRounds(true) + " rounds)");
+            + attraction.remainingRounds(true) + " rounds)"
+            + ridersNeededNote(attraction.ridersNeeded(true)));
+    }
+
+
+    /**
+     * gives a note saying how many more riders a round needs before it can
+     * start
+     *
+     * @param needed the number of riders still needed
+     *
+     * @return String the note, or an empty String if no riders are needed
+     */
+    private String ridersNeededNote(int needed)
+    {
+        if(needed == 0)
+        {
+            return "";
+        }
+        if(needed == 1)
+        {
+            return ", after 1 more rider joins";
+        }
+        return ", after " + needed + " more riders join";
     }
 
 

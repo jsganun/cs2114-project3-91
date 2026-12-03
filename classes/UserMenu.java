@@ -23,19 +23,16 @@ public class UserMenu {
     private static final int ADD_VISITOR = 9;
     private static final int ADVANCE_TIME = 10;
 
-    // Limits for new attractions and visitors. These match the checks in
-    // Park.addAttraction() and Park.addVisitor(); use Park's constants
-    // instead once it has them.
+    // Input limits for the prompts. The upper limits come from Park, which
+    // owns the rules. Park only requires times above zero, so the prompts
+    // start at the smallest step a user would type.
     private static final int MAX_NAME_LENGTH = 30;
-    private static final int MIN_CAPACITY = 1;
-    private static final int MAX_CAPACITY = 100;
     private static final float MIN_DURATION = 0.1f;
-    private static final float MAX_DURATION = 1000f;
     private static final float MIN_WAIT_LIMIT = 0.1f;
-    private static final float MAX_WAIT_LIMIT = 1000f;
 
     // Limits for advancing time, in minutes. Time passes in steps of
-    // TIME_STEP because Attraction.tick() boards riders at most once per call.
+    // TIME_STEP so visitors who give up leave the line close to the minute
+    // they reach their limit, instead of at the end of a long advance.
     private static final float MIN_ADVANCE = 0.1f;
     private static final float MAX_ADVANCE = 60f;
     private static final float TIME_STEP = 1f;
@@ -135,16 +132,18 @@ public class UserMenu {
 
         String name = promptAttractionName();
 
-        view.showMessage("Enter the capacity (" + MIN_CAPACITY + "-"
-            + MAX_CAPACITY + " riders per round):");
-        int capacity = view.promptIntRange(MIN_CAPACITY, MAX_CAPACITY);
+        view.showMessage("Enter the capacity (" + Park.MIN_CAPACITY + "-"
+            + Park.MAX_CAPACITY + " riders per round):");
+        int capacity = view.promptIntRange(Park.MIN_CAPACITY,
+            Park.MAX_CAPACITY);
 
         view.showMessage("Enter the ride duration in minutes (" + MIN_DURATION
-            + "-" + MAX_DURATION + "):");
-        float duration = view.promptFloatRange(MIN_DURATION, MAX_DURATION);
+            + "-" + Park.MAX_DURATION + "):");
+        float duration = view.promptFloatRange(MIN_DURATION,
+            Park.MAX_DURATION);
 
         if (park.addAttraction(name, capacity, duration)) {
-            Attraction added = findAttraction(name);
+            Attraction added = park.findAttraction(name);
             view.showMessage("Added " + added.getName() + " (ID "
                 + added.getId() + ").");
         }
@@ -229,7 +228,9 @@ public class UserMenu {
 
     /**
      * Opens the park after the user confirms, so visitors can be added. If
-     * the park is already open, the user is told so.
+     * the park is already open, the user is told so. Park decides whether
+     * the park opens; the menu only checks first so it does not ask to
+     * confirm something that will not happen.
      */
     private void openPark() {
         if (park.getActive()) {
@@ -238,19 +239,23 @@ public class UserMenu {
         }
 
         view.showMessage("Open the park?");
-        if (view.promptConfirmation()) {
-            park.setActive(true);
+        if (!view.promptConfirmation()) {
+            view.showMessage("Cancelled. The park is still closed.");
+        }
+        else if (park.setActive(true)) {
             view.showMessage("The park is now open. Visitors can be added.");
         }
         else {
-            view.showMessage("Cancelled. The park is still closed.");
+            view.showMessage("The park is already open.");
         }
     }
 
     /**
      * Closes the park after the user confirms, so no new visitors can be
      * added. Attractions keep running for the people already in line. If the
-     * park is already closed, the user is told so.
+     * park is already closed, the user is told so. Park decides whether the
+     * park closes; the menu only checks first so it does not ask to confirm
+     * something that will not happen.
      */
     private void closePark() {
         if (!park.getActive()) {
@@ -259,13 +264,15 @@ public class UserMenu {
         }
 
         view.showMessage("Close the park?");
-        if (view.promptConfirmation()) {
-            park.setActive(false);
+        if (!view.promptConfirmation()) {
+            view.showMessage("Cancelled. The park is still open.");
+        }
+        else if (park.setActive(false)) {
             view.showMessage("The park is now closed. No new visitors can be "
                 + "added.");
         }
         else {
-            view.showMessage("Cancelled. The park is still open.");
+            view.showMessage("The park is already closed.");
         }
     }
 
@@ -303,25 +310,39 @@ public class UserMenu {
         }
 
         view.showMessage("Enter the longest " + name + " will wait, in minutes ("
-            + MIN_WAIT_LIMIT + "-" + MAX_WAIT_LIMIT + "):");
-        float maxWait = view.promptFloatRange(MIN_WAIT_LIMIT, MAX_WAIT_LIMIT);
+            + MIN_WAIT_LIMIT + "-" + Park.MAX_WAIT_TIME + "):");
+        float maxWait = view.promptFloatRange(MIN_WAIT_LIMIT,
+            Park.MAX_WAIT_TIME);
 
         view.showMessage("Does " + name + " have a fast pass?");
         boolean fastPass = view.promptConfirmation();
 
         if (!park.addVisitor(name, maxWait, fastPass)) {
-            view.showMessage("Could not add " + name + ". The park is full ("
-                + Park.MAX_VISITORS + " visitors).");
+            if (!park.getActive()) {
+                view.showMessage("Could not add " + name + ". The park is "
+                    + "closed.");
+            }
+            else {
+                view.showMessage("Could not add " + name + ". The park is "
+                    + "full (" + Park.MAX_VISITORS + " visitors).");
+            }
             return;
         }
 
         String line = fastPass ? "fast pass line" : "regular line";
         Visitor visitor = newestVisitor();
         if (attraction.addVisitor(visitor)) {
-            view.showMessage(name + " joined the " + line + " for "
+            String message = name + " joined the " + line + " for "
                 + attraction.getName() + ". Rounds until boarding: "
                 + attraction.remainingRounds(visitor) + ". Estimated wait: "
-                + attraction.remainingTime(visitor) + " minutes.");
+                + attraction.remainingTime(visitor) + " minutes.";
+            int needed = attraction.ridersNeeded(visitor);
+            if (needed > 0) {
+                message += " The ride needs " + needed + " more "
+                    + (needed == 1 ? "rider" : "riders") + " before that "
+                    + "round can start.";
+            }
+            view.showMessage(message);
         }
         else {
             view.showMessage(name + " entered the park but did not join the "
@@ -384,17 +405,20 @@ public class UserMenu {
             + MAX_NAME_LENGTH + " characters):");
         String name = view.promptString(MAX_NAME_LENGTH).trim();
 
-        // Park does not reject duplicate names yet, so the menu checks here.
-        while (name.isEmpty() || findAttraction(name) != null) {
+        // Asks Park whether the name is taken, so the user can fix it before
+        // typing the other values. Park.addAttraction() still has the final
+        // say.
+        Attraction existing = park.findAttraction(name);
+        while (name.isEmpty() || existing != null) {
             if (name.isEmpty()) {
                 view.showMessage("The name cannot be blank. Try again:");
             }
             else {
-                view.showMessage("An attraction named "
-                    + findAttraction(name).getName()
+                view.showMessage("An attraction named " + existing.getName()
                     + " already exists. Enter a different name:");
             }
             name = view.promptString(MAX_NAME_LENGTH).trim();
+            existing = park.findAttraction(name);
         }
         return name;
     }
@@ -461,22 +485,6 @@ public class UserMenu {
             }
         }
         return attractions;
-    }
-
-    /**
-     * Finds the attraction with the specified name, ignoring case and
-     * surrounding spaces.
-     *
-     * @param name the name to look for
-     * @return the attraction with that name, or {@code null} if there is none
-     */
-    private Attraction findAttraction(String name) {
-        for (Attraction attraction : currentAttractions()) {
-            if (attraction.getName().trim().equalsIgnoreCase(name.trim())) {
-                return attraction;
-            }
-        }
-        return null;
     }
 
     /**
