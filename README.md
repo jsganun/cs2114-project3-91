@@ -243,15 +243,15 @@ The implementation of the fast pass queue sent ripples throughout the entire pro
 
 | File | Who worked on it and how |
 | --- | --- |
-| `Attraction` | **Jonathan:** wrote it, including `tick()` for time (GenAI-assisted). Implemented the fast-pass queue stretch feature.<br>**Sami:** revised it by adding `getLineSize()` and fixing the wait time when a ride is not running (GenAI-assisted). Added input checks to the constructor.|
-| `Dequeue` (and its `Node` class) | **Jonathan:** wrote it and fixed its bugs (GenAI-assisted).<br>**Sami:** made find reject null. |
+| `Attraction` | **Jonathan:** wrote it, including `tick()` for time (GenAI-assisted). Implemented the fast-pass queue stretch feature. Added checks when `tick()` is called to see if any visitors have waited to long (GenAI-assisted). <br>**Sami:** revised it by adding `getLineSize()` and fixing the wait time when a ride is not running (GenAI-assisted). Added input checks to the constructor.|
+| `Dequeue` (including its `Node` and `DequeueIterator` class) | **Jonathan:** wrote it and fixed its bugs (GenAI-assisted).<br>**Sami:** made find reject null. |
 | `Park` | **Jonathan:** made the starting template (GenAI-assisted).<br>**Ben:** wrote it.<br>**Sami:** added the fast pass version of addVisitor and the duplicate name check in addAttraction, and made setActive return whether the park changed (GenAI-assisted). |
 | `Visitor` | **Jonathan:** made the starting template (GenAI-assisted) and wrote the getters. Added an attribute, constructor, and getter for determining if a visitor has a fast pass.<br>**Ben:** revised it and added `equals()`.<br>**Sami:** added input checks to the constructor. |
 | `Statistic` | **Jonathan:** made the starting template (GenAI-assisted).<br>**Ben:** wrote it. |
 | `ParkView` | **Jonathan:** made the starting template (GenAI-assisted).<br>**Katie:** wrote it, including the display and prompt methods.<br>**Sami:** revised the menu numbers, the attraction display, and the number prompts, and made yes/no accept lowercase (GenAI-assisted). Made the attraction details show both lines. |
 | `UserMenu` | **Jonathan:** made the starting template (GenAI-assisted).<br>**Sami:** wrote the menu loop and all 10 menu options, and tested them by running the program (GenAI-assisted). Added the fast pass question, and made closing a ride and advancing time count both lines. |
 | `Main` | **Jonathan:** made the starting template (GenAI-assisted).<br>**Sami:** finished and documented it (GenAI-assisted). |
-| `TestAttraction` | **Jonathan:** wrote it (GenAI-assisted). Added addtional tests for the fast pass queue. <br>**Sami:** added two tests (GenAI-assisted). Added tests for bad constructor input and reopening an open ride. |
+| `TestAttraction` | **Jonathan:** wrote it (GenAI-assisted). Added addtional tests for the fast pass queue. Added additional tests for removing visitors from a ride when they've waited too long. <br>**Sami:** added two tests (GenAI-assisted). Added tests for bad constructor input and reopening an open ride. |
 | `TestDequeue` | **Jonathan:** wrote it (GenAI-assisted).<br>**Sami:** added the test that mixes adds and removes, and the find null case. |
 | `TestPark` | **Ben:** wrote it.<br>**Jonathan:** fixed typos and JUnit usage.<br>**Sami:** added tests for fast pass visitors, duplicate ride names, and setting the park to the state it is already in. |
 | `TestVisitor` | **Ben:** wrote it.<br>**Jonathan:** fixed typos and JUnit usage.<br>**Sami:** added tests for fast pass and bad constructor input. |
