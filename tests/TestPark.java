@@ -1,11 +1,14 @@
 package tests;
 
+import classes.Attraction;
 import classes.Park;
+import classes.Visitor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -172,6 +175,127 @@ public class TestPark {
         assertTrue(park.removeVisitor(park.getVisitors()[0].getId()));
         assertEquals("Sam", park.getVisitors()[0].getName());
         assertNull(park.getVisitors()[1]);
+    }
+
+    @Test
+    public void testConstructorInvalid(){
+        assertThrows(IllegalArgumentException.class, () -> new Park(-1.0f));
+        assertThrows(IllegalArgumentException.class, () -> new Park(Float.NaN));
+        assertThrows(IllegalArgumentException.class, () -> new Park(Float.POSITIVE_INFINITY));
+        assertEquals(0.0f, park.getArrivalInterval());
+        assertEquals(2.0f, new Park(2.0f).getArrivalInterval());
+    }
+
+    @Test
+    public void testTickArrivals(){
+        Park busy = new Park(2.0f);
+        busy.setActive(true);
+        busy.addAttraction("Coaster", 10, 5.0f);
+        Attraction coaster = busy.findAttraction("Coaster");
+        coaster.setActive(true);
+
+        // The first visitor arrives after 2 minutes and joins the only ride
+        assertEquals(0, busy.tick(1.0f));
+        assertEquals(1, busy.tick(1.0f));
+        Visitor guest = busy.getVisitors()[0];
+        assertEquals("Guest 1", guest.getName());
+        assertEquals(Visitor.Status.WAITING, guest.getStatus());
+        assertEquals("Coaster", guest.getAttractionName());
+
+        // One long tick brings in one visitor every 2 minutes, and every
+        // fourth one has a fast pass
+        assertEquals(3, busy.tick(6.0f));
+        assertFalse(busy.getVisitors()[2].getFastPass());
+        assertTrue(busy.getVisitors()[3].getFastPass());
+        assertEquals(3, coaster.getLineSize(false));
+        assertEquals(1, coaster.getLineSize(true));
+
+        // No one arrives while the park is closed
+        busy.setActive(false);
+        assertEquals(0, busy.tick(10.0f));
+        assertNull(busy.getVisitors()[4]);
+
+        // No one arrives when no ride is open
+        busy.setActive(true);
+        coaster.setActive(false);
+        assertEquals(0, busy.tick(10.0f));
+        assertNull(busy.getVisitors()[4]);
+
+        // A park made without an interval never brings anyone in
+        park.setActive(true);
+        park.addAttraction("Tea Cups", 4, 3.0f);
+        park.findAttraction("Tea Cups").setActive(true);
+        assertEquals(0, park.tick(30.0f));
+        assertNull(park.getVisitors()[0]);
+    }
+
+    @Test
+    public void testTickChoosesShortestWait(){
+        Park busy = new Park(1.0f);
+        busy.setActive(true);
+        busy.addAttraction("Coaster", 2, 10.0f);
+        busy.addAttraction("Tea Cups", 2, 10.0f);
+        Attraction coaster = busy.findAttraction("Coaster");
+        Attraction teaCups = busy.findAttraction("Tea Cups");
+        coaster.setActive(true);
+        teaCups.setActive(true);
+
+        // The coaster starts a round, so the tea cups have the shorter wait
+        coaster.addVisitor(new Visitor("Rider", 100.0f));
+        assertEquals(1, busy.tick(1.0f));
+        assertEquals(0, coaster.getLineSize(false));
+        assertEquals(1, teaCups.getLineSize(false));
+    }
+
+    @Test
+    public void testTickRunsAttractions(){
+        park.setActive(true);
+        park.addAttraction("Coaster", 2, 5.0f);
+        Attraction coaster = park.findAttraction("Coaster");
+        coaster.setActive(true);
+        coaster.addVisitor(new Visitor("Rider", 100.0f));
+
+        assertEquals(0, park.tick(2.0f));
+        assertEquals(1, coaster.getTotalRiders());
+        assertEquals(3.0f, coaster.getCurrDuration());
+
+        // Test bad input
+        assertThrows(IllegalArgumentException.class, () -> park.tick(-1.0f));
+        assertThrows(IllegalArgumentException.class, () -> park.tick(Float.NaN));
+        assertEquals(0, park.tick(0.0f));
+    }
+
+    @Test
+    public void testGetBusiestAttraction(){
+        assertNull(park.getBusiestAttraction());
+
+        park.addAttraction("Coaster", 2, 5.0f);
+        park.addAttraction("Tea Cups", 2, 5.0f);
+        Attraction coaster = park.findAttraction("Coaster");
+        Attraction teaCups = park.findAttraction("Tea Cups");
+        coaster.setActive(true);
+        teaCups.setActive(true);
+        assertNull(park.getBusiestAttraction());
+
+        teaCups.addVisitor(new Visitor("A", 100.0f));
+        coaster.addVisitor(new Visitor("B", 100.0f));
+        coaster.addVisitor(new Visitor("C", 100.0f));
+        park.tick(1.0f);
+        assertEquals(coaster, park.getBusiestAttraction());
+    }
+
+    @Test
+    public void testRemoveAttractionSendsLineAway(){
+        park.setActive(true);
+        park.addAttraction("Coaster", 4, 5.0f);
+        Attraction coaster = park.findAttraction("Coaster");
+        coaster.setActive(true);
+        Visitor waiting = new Visitor("Waiting", 100.0f);
+        coaster.addVisitor(waiting);
+
+        assertTrue(park.removeAttraction(coaster.getId()));
+        assertEquals(Visitor.Status.NOT_IN_LINE, waiting.getStatus());
+        assertFalse(coaster.getActive());
     }
 
     @Test

@@ -113,5 +113,22 @@ public class TestParkView
             () -> view.showAttractionDetails(null));
         assertThrows(IllegalArgumentException.class,
             () -> view.showVisitors(null));
+        assertThrows(IllegalArgumentException.class,
+            () -> view.showStatistics(null));
+    }
+
+    @Test
+    public void testInputEnded()
+    {
+        // Input that ends while a prompt is re-asking stops the prompt with
+        // InputEndedException instead of crashing with Scanner's exception
+        assertThrows(ParkView.InputEndedException.class,
+            () -> viewWithInput("abc").promptIntRange(0, 10));
+        assertThrows(ParkView.InputEndedException.class,
+            () -> viewWithInput("NaN").promptFloatRange(0.1f, 10f));
+        assertThrows(ParkView.InputEndedException.class,
+            () -> viewWithInput("maybe").promptConfirmation());
+        assertThrows(ParkView.InputEndedException.class,
+            () -> viewWithInput("This is too long").promptString(5));
     }
 }

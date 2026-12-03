@@ -31,6 +31,12 @@ public class Attraction {
     private final Dequeue<Visitor> visitors = new Dequeue<>();
     private final Dequeue<Visitor> fastVisitors = new Dequeue<>();
 
+    // Statistics since this attraction was created
+    private int totalRiders;
+    private float totalRiderWait;
+    private int peakLineLength;
+    private int visitorsGaveUp;
+
     /**
      * Creates an attraction with a unique ID and the specified name, capacity,
      * and ride duration.
@@ -133,7 +139,64 @@ public class Attraction {
     }
 
     /**
-     * Sets whether this attraction is active.
+     * Returns how many visitors have boarded this attraction.
+     *
+     * @return the total number of riders
+     */
+    public int getTotalRiders() {
+        return totalRiders;
+    }
+
+    /**
+     * Returns the average time riders waited in line before boarding.
+     *
+     * @return the average wait in minutes, or 0 if no one has ridden yet
+     */
+    public float getAverageWait() {
+        if (totalRiders == 0) {
+            return 0f;
+        }
+        return totalRiderWait / totalRiders;
+    }
+
+    /**
+     * Returns the most visitors that have waited in both lines at once.
+     *
+     * @return the longest the line has been
+     */
+    public int getPeakLineLength() {
+        return peakLineLength;
+    }
+
+    /**
+     * Returns how many visitors left the line because the wait ran past
+     * their maximum.
+     *
+     * @return the number of visitors who gave up
+     */
+    public int getVisitorsGaveUp() {
+        return visitorsGaveUp;
+    }
+
+    /**
+     * Returns this attraction's statistics, each with a name the view can
+     * show.
+     *
+     * @return the total riders, average wait, longest line, and visitors who
+     *         gave up
+     */
+    public Statistic[] getStatistics() {
+        return new Statistic[] {
+            new Statistic("Total riders", totalRiders),
+            new Statistic("Average wait (minutes)", getAverageWait()),
+            new Statistic("Longest line", peakLineLength),
+            new Statistic("Visitors who gave up", visitorsGaveUp),
+        };
+    }
+
+    /**
+     * Sets whether this attraction is active. Closing it sends everyone in
+     * line away.
      *
      * @param state {@code true} to activate this attraction; {@code false} to
      *        deactivate it
@@ -142,6 +205,12 @@ public class Attraction {
         if (active != state) {
             active = state;
             if (!active) {
+                for (Visitor visitor : visitors) {
+                    visitor.leaveLine();
+                }
+                for (Visitor visitor : fastVisitors) {
+                    visitor.leaveLine();
+                }
                 visitors.clear();
                 fastVisitors.clear();
                 currDuration = 0f;
@@ -171,8 +240,10 @@ public class Attraction {
             return false;
         }
         else {
-            visitor.resetTimeWaited();
+            visitor.joinLine(name);
             getVisitors(visitor.getFastPass()).add(visitor);
+            peakLineLength = Math.max(peakLineLength,
+                visitors.size() + fastVisitors.size());
             return true;
         }
     }
@@ -383,13 +454,25 @@ public class Attraction {
         if (currDuration == 0 && total >= minRidersToStart()) {
             int[] boards = getBoardingCounts(visitors.size(), fastVisitors.size());
             for (int i = 0; i < boards[0]; i++) {
-                visitors.remove();
+                recordRider(visitors.remove());
             }
             for (int i = 0; i < boards[1]; i++) {
-                fastVisitors.remove();
+                recordRider(fastVisitors.remove());
             }
             currDuration = duration;
         }
+    }
+
+    /**
+     * Marks a visitor as boarded and counts them and their wait in this
+     * attraction's statistics.
+     *
+     * @param visitor the visitor who boarded
+     */
+    private void recordRider(Visitor visitor) {
+        visitor.board();
+        totalRiders++;
+        totalRiderWait += visitor.getTimeWaited();
     }
 
     /**
@@ -404,6 +487,8 @@ public class Attraction {
             Visitor visitor = iterator.next();
             if (hasTimedOut(visitor)) {
                 iterator.remove();
+                visitor.giveUp();
+                visitorsGaveUp++;
             }
         }
     }

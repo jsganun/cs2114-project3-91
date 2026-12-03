@@ -2,6 +2,7 @@ package tests;
 
 import classes.Attraction;
 import classes.Dequeue;
+import classes.Statistic;
 import classes.Visitor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -435,6 +436,64 @@ public class TestAttraction {
         quick.tick(3.0f);
         assertEquals(0, quick.getLineSize(false));
         assertEquals(1.0f, quick.getCurrDuration());
+    }
+
+    @Test
+    public void testStatistics() {
+        Attraction ride = new Attraction("Drop", 2, 5.0f);
+        ride.setActive(true);
+
+        // Nothing has happened yet
+        assertEquals(0, ride.getTotalRiders());
+        assertEquals(0.0f, ride.getAverageWait());
+        assertEquals(0, ride.getPeakLineLength());
+        assertEquals(0, ride.getVisitorsGaveUp());
+
+        Visitor first = new Visitor("First", 100.0f);
+        Visitor second = new Visitor("Second", 100.0f);
+        Visitor third = new Visitor("Third", 100.0f);
+        assertTrue(ride.addVisitor(first));
+        assertTrue(ride.addVisitor(second));
+        assertTrue(ride.addVisitor(third));
+        assertEquals(3, ride.getPeakLineLength());
+        assertEquals(Visitor.Status.WAITING, third.getStatus());
+        assertEquals("Drop", third.getAttractionName());
+
+        // Two board right away, and the third boards after waiting 5 minutes
+        ride.tick(1.0f);
+        assertEquals(2, ride.getTotalRiders());
+        assertEquals(Visitor.Status.RODE, first.getStatus());
+        ride.tick(4.0f);
+        ride.tick(1.0f);
+        assertEquals(3, ride.getTotalRiders());
+        assertEquals(Visitor.Status.RODE, third.getStatus());
+        assertEquals(5.0f / 3, ride.getAverageWait(), 0.001f);
+
+        // Fast pass visitors push a regular visitor past their maximum wait
+        Visitor impatient = new Visitor("Impatient", 4.0f);
+        assertTrue(ride.addVisitor(impatient));
+        Visitor fast = new Visitor("Fast", 100.0f, true);
+        assertTrue(ride.addVisitor(fast));
+        assertTrue(ride.addVisitor(new Visitor("Fast 2", 100.0f, true)));
+        ride.tick(1.0f);
+        assertEquals(1, ride.getVisitorsGaveUp());
+        assertEquals(Visitor.Status.GAVE_UP, impatient.getStatus());
+        assertEquals(3, ride.getPeakLineLength());
+
+        // The statistics the view shows have the same values
+        Statistic[] stats = ride.getStatistics();
+        assertEquals(4, stats.length);
+        assertEquals("Total riders", stats[0].getName());
+        assertEquals(3.0f, stats[0].getValue());
+        assertEquals(5.0f / 3, stats[1].getValue(), 0.001f);
+        assertEquals(3.0f, stats[2].getValue());
+        assertEquals(1.0f, stats[3].getValue());
+
+        // Closing the ride sends the rest of the line away without counting
+        // them as giving up
+        ride.setActive(false);
+        assertEquals(Visitor.Status.NOT_IN_LINE, fast.getStatus());
+        assertEquals(1, ride.getVisitorsGaveUp());
     }
 
     @Test

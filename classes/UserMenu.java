@@ -22,6 +22,9 @@ public class UserMenu {
     private static final int CLOSE_PARK = 8;
     private static final int ADD_VISITOR = 9;
     private static final int ADVANCE_TIME = 10;
+    private static final int SHOW_STATISTICS = 11;
+    private static final int SHOW_VISITORS = 12;
+    private static final int LAST_OPTION = SHOW_VISITORS;
 
     // Input limits for the prompts. The upper limits come from Park, which
     // owns the rules. Park only requires times above zero, so the prompts
@@ -30,12 +33,9 @@ public class UserMenu {
     private static final float MIN_DURATION = 0.1f;
     private static final float MIN_WAIT_LIMIT = 0.1f;
 
-    // Limits for advancing time, in minutes. Time passes in steps of
-    // TIME_STEP so visitors who give up leave the line close to the minute
-    // they reach their limit, instead of at the end of a long advance.
+    // Limits for advancing time, in minutes.
     private static final float MIN_ADVANCE = 0.1f;
     private static final float MAX_ADVANCE = 60f;
-    private static final float TIME_STEP = 1f;
 
     private final Park park;
     private final ParkView view;
@@ -59,16 +59,23 @@ public class UserMenu {
 
     /**
      * Runs the menu loop. Shows the options, reads the user's choice, and
-     * carries out the matching action until the user chooses to quit.
+     * carries out the matching action until the user chooses to quit. If the
+     * input ends, such as after Ctrl+Z or Ctrl+D, the loop stops cleanly
+     * instead of crashing.
      */
     public void run() {
-        int choice;
-        do {
-            view.showOptions();
-            choice = view.promptIntRange(QUIT, ADVANCE_TIME);
-            handleChoice(choice);
+        try {
+            int choice;
+            do {
+                view.showOptions();
+                choice = view.promptIntRange(QUIT, LAST_OPTION);
+                handleChoice(choice);
+            }
+            while (choice != QUIT);
         }
-        while (choice != QUIT);
+        catch (ParkView.InputEndedException e) {
+            view.showMessage("Input ended. Goodbye!");
+        }
     }
 
     /**
@@ -89,6 +96,8 @@ public class UserMenu {
             case CLOSE_PARK -> closePark();
             case ADD_VISITOR -> addVisitor();
             case ADVANCE_TIME -> advanceTime();
+            case SHOW_STATISTICS -> showStatistics();
+            case SHOW_VISITORS -> showVisitors();
             default -> view.showMessage("Unknown option: " + choice);
         }
     }
@@ -243,7 +252,13 @@ public class UserMenu {
             view.showMessage("Cancelled. The park is still closed.");
         }
         else if (park.setActive(true)) {
-            view.showMessage("The park is now open. Visitors can be added.");
+            String message = "The park is now open. Visitors can be added.";
+            if (park.getArrivalInterval() > 0) {
+                message += " A new visitor will also arrive every "
+                    + park.getArrivalInterval() + " minutes and join the "
+                    + "open ride with the shortest wait.";
+            }
+            view.showMessage(message);
         }
         else {
             view.showMessage("The park is already open.");
@@ -353,10 +368,10 @@ public class UserMenu {
     }
 
     /**
-     * Advances the simulation by a number of minutes the user enters. Every
-     * attraction runs its rounds and boards visitors as time passes, then the
-     * user is shown how the regular and fast pass lines at each attraction
-     * changed.
+     * Advances the simulation by a number of minutes the user enters. The
+     * park runs every attraction and brings in arriving visitors, then the
+     * user is shown how many visitors arrived and, for each attraction, how
+     * many boarded, how many gave up, and how its lines changed.
      */
     private void advanceTime() {
         Attraction[] attractions = currentAttractions();
@@ -371,27 +386,79 @@ public class UserMenu {
 
         int[] regularBefore = new int[attractions.length];
         int[] fastBefore = new int[attractions.length];
+        int[] ridersBefore = new int[attractions.length];
+        int[] gaveUpBefore = new int[attractions.length];
         for (int i = 0; i < attractions.length; i++) {
             regularBefore[i] = attractions[i].getLineSize(false);
             fastBefore[i] = attractions[i].getLineSize(true);
+            ridersBefore[i] = attractions[i].getTotalRiders();
+            gaveUpBefore[i] = attractions[i].getVisitorsGaveUp();
         }
 
-        float remaining = minutes;
-        while (remaining > 0) {
-            float step = Math.min(TIME_STEP, remaining);
-            for (Attraction attraction : attractions) {
-                attraction.tick(step);
-            }
-            remaining -= step;
-        }
+        int arrived = park.tick(minutes);
 
-        view.showMessage(minutes + " minutes passed.");
+        String summary = minutes + " minutes passed.";
+        if (arrived > 0) {
+            summary += " " + arrived + (arrived == 1 ? " new visitor"
+                : " new visitors") + " arrived.";
+        }
+        view.showMessage(summary);
         for (int i = 0; i < attractions.length; i++) {
-            view.showMessage("  " + attractions[i].getName()
-                + ": regular line " + regularBefore[i] + " -> "
+            view.showMessage("  " + attractions[i].getName() + ": "
+                + (attractions[i].getTotalRiders() - ridersBefore[i])
+                + " boarded, "
+                + (attractions[i].getVisitorsGaveUp() - gaveUpBefore[i])
+                + " gave up. Regular line " + regularBefore[i] + " -> "
                 + attractions[i].getLineSize(false) + ", fast pass line "
-                + fastBefore[i] + " -> " + attractions[i].getLineSize(true));
+                + fastBefore[i] + " -> " + attractions[i].getLineSize(true)
+                + ".");
         }
+    }
+
+    /**
+     * Shows the statistics for every attraction, then the busiest one.
+     */
+    private void showStatistics() {
+        Attraction[] attractions = currentAttractions();
+        if (attractions.length == 0) {
+            view.showMessage("There are no attractions yet.");
+            return;
+        }
+
+        for (Attraction attraction : attractions) {
+            view.showStatistics(attraction);
+        }
+
+        Attraction busiest = park.getBusiestAttraction();
+        if (busiest == null) {
+            view.showMessage("No one has ridden anything yet.");
+        }
+        else {
+            view.showMessage("Busiest ride: " + busiest.getName() + " with "
+                + busiest.getTotalRiders() + " riders.");
+        }
+    }
+
+    /**
+     * Shows every visitor who has entered the park and where they are in
+     * their visit, or a message if no one has entered yet.
+     */
+    private void showVisitors() {
+        Visitor[] slots = park.getVisitors();
+        int count = 0;
+        for (Visitor visitor : slots) {
+            if (visitor != null) {
+                count++;
+            }
+        }
+
+        if (count == 0) {
+            view.showMessage("No visitors have entered the park yet.");
+            return;
+        }
+        view.showMessage(count + (count == 1 ? " visitor has" : " visitors have")
+            + " entered the park:");
+        view.showVisitors(slots);
     }
 
     /**

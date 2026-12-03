@@ -9,6 +9,24 @@ import java.util.Scanner;
  *  @version Nov 12, 2026
  */
 public class ParkView {
+
+    /**
+     * Thrown when the user's input ends, such as after Ctrl+Z on Windows or
+     * Ctrl+D on Mac and Linux, so the menu can stop cleanly
+     */
+    public static class InputEndedException extends RuntimeException
+    {
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * creates the exception with a message saying input ended
+         */
+        public InputEndedException()
+        {
+            super("Input ended");
+        }
+    }
+
     private final Scanner input;
 
     /**
@@ -36,6 +54,8 @@ public class ParkView {
         System.out.println("8. Close the park");
         System.out.println("9. Add a visitor to an attraction's line");
         System.out.println("10. Advance time");
+        System.out.println("11. Show ride statistics");
+        System.out.println("12. Show visitors");
         System.out.println("0. Quit");
     }
     
@@ -139,21 +159,116 @@ public class ParkView {
 
     
     /**
-     * Shows the list of visitors that are currently in the park
-     * 
+     * Shows the statistics of a specific attraction
+     *
+     * @param attraction what attraction to display the statistics for
+     */
+    public void showStatistics(Attraction attraction)
+    {
+        if(attraction == null)
+        {
+            throw new IllegalArgumentException();
+        }
+
+        System.out.println(attraction.getName() + " (ID "
+            + attraction.getId() + ")");
+        for(Statistic statistic : attraction.getStatistics())
+        {
+            System.out.println("  " + statistic.getName() + ": "
+                + formatNumber(statistic.getValue()));
+        }
+    }
+
+
+    /**
+     * gives a number without a decimal if it is whole, or rounded to one
+     * decimal place if it is not
+     *
+     * @param value the number to format
+     *
+     * @return String the formatted number
+     */
+    private String formatNumber(float value)
+    {
+        if(value == Math.rint(value))
+        {
+            return String.valueOf((long) value);
+        }
+        return String.valueOf(Math.round(value * 10) / 10.0);
+    }
+
+
+    /**
+     * Shows the list of visitors that are currently in the park, one line
+     * each, with where they are in their visit
+     *
      * @param visitors array of visitors that are in the park
      */
-    public void showVisitors(Visitor[] visitors) 
+    public void showVisitors(Visitor[] visitors)
     {
         if(visitors == null)
         {
             throw new IllegalArgumentException();
         }
-        
+
         for(int i = 0; i < visitors.length; i++)
         {
-            System.out.println(visitors[i]);
+            if(visitors[i] != null)
+            {
+                System.out.println(describeVisitor(visitors[i]));
+            }
         }
+    }
+
+
+    /**
+     * gives a line describing a visitor and where they are in their visit
+     *
+     * @param visitor the visitor to describe
+     *
+     * @return String the visitor's ID, name, pass, and status
+     */
+    private String describeVisitor(Visitor visitor)
+    {
+        String pass = visitor.getFastPass() ? "fast pass" : "regular";
+        String start = "ID " + visitor.getId() + ": " + visitor.getName()
+            + " (" + pass + ") - ";
+        String waited = formatNumber(visitor.getTimeWaited());
+
+        switch(visitor.getStatus())
+        {
+            case WAITING:
+                return start + "waiting for " + visitor.getAttractionName()
+                    + ", " + waited + " of " + minutesText(visitor.getMaxWaitTime())
+                    + " so far";
+            case RODE:
+                return start + "rode " + visitor.getAttractionName()
+                    + " after waiting " + minutesText(visitor.getTimeWaited());
+            case GAVE_UP:
+                return start + "gave up on " + visitor.getAttractionName()
+                    + " after waiting " + minutesText(visitor.getTimeWaited());
+            default:
+                return start + "not in a line, will wait up to "
+                    + minutesText(visitor.getMaxWaitTime());
+        }
+    }
+
+
+    /**
+     * gives a number of minutes with the right word after it
+     *
+     * @param minutes the number of minutes
+     *
+     * @return String such as "1 minute" or "2.5 minutes"
+     */
+    private String minutesText(float minutes)
+    {
+        String number = formatNumber(minutes);
+        if(number.equals("1"))
+        {
+            return number + " minute";
+        }
+        return number + " minutes";
     }
 
     
@@ -167,22 +282,41 @@ public class ParkView {
         System.out.println(message);
     }
 
-    
+
+    /**
+     * reads the next line the user types
+     *
+     * @return String the line, without the Enter key
+     *
+     * @throws InputEndedException if the input has ended
+     */
+    private String readLine()
+    {
+        if(!input.hasNextLine())
+        {
+            throw new InputEndedException();
+        }
+        return input.nextLine();
+    }
+
+
     /**
      * asks the user "yes or no" to receive confirmation
-     * 
+     *
      * @return boolean true/false corresponds with the user's answer (yes/no)
+     *
+     * @throws InputEndedException if the input ends before a valid answer
      */
     public boolean promptConfirmation() 
     {
         System.out.println("Enter yes(Y) or no(N)");
         // Accepts lowercase too, so "y" and "n" work
-        String response = input.nextLine().trim().toUpperCase();
+        String response = readLine().trim().toUpperCase();
 
         while(!response.equals("Y") && !response.equals("N"))
         {
             System.out.println("Your response must be formatted as Y or N. Please try again: ");
-            response = input.nextLine().trim().toUpperCase();
+            response = readLine().trim().toUpperCase();
         }
         
         if(response.equals("Y"))
@@ -199,16 +333,18 @@ public class ParkView {
      * @param chars character limit
      * 
      * @return String the entered letters as a String
+     *
+     * @throws InputEndedException if the input ends before a valid answer
      */
     public String promptString(int chars) 
     {
         System.out.println("Enter your message: ");
-        String string = input.nextLine();
+        String string = readLine();
         
         while(string.length() > chars )
         {
             System.out.println("That exceeds the character limit. Please try again: ");
-            string = input.nextLine();
+            string = readLine();
         }
         
         return string;
@@ -223,6 +359,8 @@ public class ParkView {
      * @param max high end of the range
      * 
      * @return int the entered number when completed
+     *
+     * @throws InputEndedException if the input ends before a valid answer
      */
     public int promptIntRange(int min, int max)
     {
@@ -232,7 +370,7 @@ public class ParkView {
         // the next prompt, and so letters re-prompt instead of crashing.
         while(true)
         {
-            String line = input.nextLine().trim();
+            String line = readLine().trim();
             try
             {
                 int value = Integer.parseInt(line);
@@ -258,6 +396,8 @@ public class ParkView {
      * @param max high end of range
      * 
      * @return float the entered number when completed
+     *
+     * @throws InputEndedException if the input ends before a valid answer
      */
     public float promptFloatRange(float min, float max)
     {
@@ -267,7 +407,7 @@ public class ParkView {
         // the next prompt, and so letters re-prompt instead of crashing.
         while(true)
         {
-            String line = input.nextLine().trim();
+            String line = readLine().trim();
             try
             {
                 float value = Float.parseFloat(line);

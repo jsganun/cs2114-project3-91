@@ -1,12 +1,29 @@
 package classes;
 
 public class Visitor {
+
+    /**
+     * Where a visitor is in their visit.
+     */
+    public enum Status {
+        /** In the park but not in any line. */
+        NOT_IN_LINE,
+        /** Waiting in an attraction's line. */
+        WAITING,
+        /** Boarded the attraction they waited for. */
+        RODE,
+        /** Left the line because the wait ran past their maximum. */
+        GAVE_UP
+    }
+
     private static int nextId = 0;
     private final int id;
     private final String name;
     private final float maxWaitTime;
     private final boolean fastPass;
     private float timeWaited;
+    private Status status = Status.NOT_IN_LINE;
+    private String attractionName;
 
     public Visitor(String name, float maxWaitTime) {
         this(name, maxWaitTime, false);
@@ -82,7 +99,71 @@ public class Visitor {
         timeWaited = 0f;
     }
 
-    @Override 
+    /**
+     * Returns where this visitor is in their visit.
+     *
+     * @return this visitor's status
+     */
+    public Status getStatus() {
+        return status;
+    }
+
+    /**
+     * Returns the name of the attraction this visitor last joined the line
+     * for.
+     *
+     * @return the attraction's name, or {@code null} if this visitor has not
+     *         joined a line
+     */
+    public String getAttractionName() {
+        return attractionName;
+    }
+
+    /**
+     * Marks this visitor as waiting in an attraction's line. Their time
+     * waited starts over at zero.
+     *
+     * @param attraction the name of the attraction whose line they joined
+     * @throws IllegalArgumentException if {@code attraction} is blank
+     */
+    public void joinLine(String attraction) {
+        if (attraction == null || attraction.trim().isEmpty()) {
+            throw new IllegalArgumentException("Attraction name cannot be blank");
+        }
+        attractionName = attraction;
+        status = Status.WAITING;
+        resetTimeWaited();
+    }
+
+    /**
+     * Marks this visitor as having boarded the attraction they waited for.
+     */
+    public void board() {
+        status = Status.RODE;
+    }
+
+    /**
+     * Marks this visitor as having left the line because the wait ran past
+     * their maximum.
+     */
+    public void giveUp() {
+        status = Status.GAVE_UP;
+    }
+
+    /**
+     * Marks this visitor as no longer in a line, such as when the attraction
+     * closes.
+     */
+    public void leaveLine() {
+        status = Status.NOT_IN_LINE;
+    }
+
+    @Override
+    public int hashCode() {
+        return Integer.hashCode(id);
+    }
+
+    @Override
     public boolean equals(Object obj){
         if (obj == this){
             return true;

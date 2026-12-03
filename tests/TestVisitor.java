@@ -5,6 +5,7 @@ import classes.Visitor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -77,6 +78,36 @@ public class TestVisitor {
         assertThrows(IllegalArgumentException.class,
             () -> visitor1.addTimeWaited(Float.POSITIVE_INFINITY));
         assertEquals(0.0f, visitor1.getTimeWaited());
+    }
+
+    @Test
+    public void testStatus(){
+        assertEquals(Visitor.Status.NOT_IN_LINE, visitor1.getStatus());
+        assertNull(visitor1.getAttractionName());
+
+        // Joining a line starts the wait over
+        visitor1.addTimeWaited(2.0f);
+        visitor1.joinLine("Coaster");
+        assertEquals(Visitor.Status.WAITING, visitor1.getStatus());
+        assertEquals("Coaster", visitor1.getAttractionName());
+        assertEquals(0.0f, visitor1.getTimeWaited());
+
+        visitor1.board();
+        assertEquals(Visitor.Status.RODE, visitor1.getStatus());
+
+        visitor1.joinLine("Tea Cups");
+        assertEquals("Tea Cups", visitor1.getAttractionName());
+        visitor1.giveUp();
+        assertEquals(Visitor.Status.GAVE_UP, visitor1.getStatus());
+
+        visitor1.joinLine("Tea Cups");
+        visitor1.leaveLine();
+        assertEquals(Visitor.Status.NOT_IN_LINE, visitor1.getStatus());
+
+        // Test bad input
+        assertThrows(IllegalArgumentException.class, () -> visitor2.joinLine(null));
+        assertThrows(IllegalArgumentException.class, () -> visitor2.joinLine(" "));
+        assertEquals(Visitor.Status.NOT_IN_LINE, visitor2.getStatus());
     }
 
     @Test

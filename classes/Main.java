@@ -8,9 +8,9 @@ package classes;
  * @version 11/12/2026
  */
 public class Main {
-    // How often a new visitor arrives. Not used yet: visitors are added
-    // through the menu until automatic arrivals are built.
-    private static final float VISITOR_INTERVAL = 0.0f;
+    // Minutes between visitors arriving on their own while the park is open.
+    // Set to 0 to only add visitors through the menu.
+    private static final float VISITOR_INTERVAL = 2.0f;
     private static UserMenu menu;
 
     /**
@@ -26,7 +26,7 @@ public class Main {
      * @param args the command-line arguments (not used)
      */
     public static void main(String[] args) {
-        menu = new UserMenu(new Park(), new ParkView());
+        menu = new UserMenu(new Park(VISITOR_INTERVAL), new ParkView());
         menu.run();
     }
 }
