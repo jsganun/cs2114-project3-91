@@ -10,7 +10,7 @@ Run these commands from the project folder.
 javac -d out -cp lib/junit-platform-console-standalone-1.10.2.jar classes/*.java tests/*.java
 ```
 
-**Run the tests:** All 49 tests should pass. The model tests do not need the view or the controller. TestParkView tests the prompt methods by typing input into them.
+**Run the tests:** All 69 tests should pass. The model tests do not need the view or the controller. TestParkView tests the prompt methods by typing input into them.
 
 ```
 java -jar lib/junit-platform-console-standalone-1.10.2.jar execute -cp out --scan-classpath
